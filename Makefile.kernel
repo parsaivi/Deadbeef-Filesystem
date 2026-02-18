@@ -1,0 +1,79 @@
+# Makefile for Deadbeef Filesystem Kernel Module
+#
+# Usage:
+#   make -f Makefile.kernel          # Build the kernel module
+#   make -f Makefile.kernel clean    # Clean build files
+#   make -f Makefile.kernel load     # Load module (requires root)
+#   make -f Makefile.kernel unload   # Unload module (requires root)
+#   make -f Makefile.kernel mount    # Mount filesystem (requires root)
+#   make -f Makefile.kernel umount   # Unmount filesystem (requires root)
+
+KERNEL_SRC := /lib/modules/$(shell uname -r)/build
+PWD := $(shell pwd)
+MODULE_NAME := deadbeef_fs
+DISK_FILE := filesys.db
+MOUNT_POINT := /mnt/deadbeef
+
+.PHONY: all clean load unload mount umount
+
+all:
+	$(MAKE) -C $(KERNEL_SRC) M=$(PWD) modules
+
+clean:
+	$(MAKE) -C $(KERNEL_SRC) M=$(PWD) clean
+	rm -f *.ko *.o *.mod.c *.mod.o
+
+load: all
+	@if [ ! -f $(MODULE_NAME).ko ]; then \
+		echo "Error: $(MODULE_NAME).ko not found"; \
+		exit 1; \
+	fi
+	@echo "Loading kernel module..."
+	sudo insmod $(MODULE_NAME).ko
+	@echo "Module loaded successfully"
+	lsmod | grep deadbeef
+
+unload:
+	@echo "Unloading kernel module..."
+	-sudo rmmod $(MODULE_NAME)
+	@echo "Module unloaded"
+
+mount: load
+	@if [ ! -f $(DISK_FILE) ]; then \
+		echo "Error: $(DISK_FILE) not found"; \
+		echo "Please run: make mkfs"; \
+		exit 1; \
+	fi
+	@echo "Creating mount point if not exists..."
+	sudo mkdir -p $(MOUNT_POINT)
+	@echo "Mounting filesystem..."
+	sudo mount -t deadbeef $(DISK_FILE) $(MOUNT_POINT)
+	@echo "Filesystem mounted at $(MOUNT_POINT)"
+	mount | grep deadbeef
+
+umount:
+	@echo "Unmounting filesystem..."
+	-sudo umount $(MOUNT_POINT)
+	@echo "Filesystem unmounted"
+
+help:
+	@echo "Deadbeef Filesystem Kernel Module"
+	@echo ""
+	@echo "Targets:"
+	@echo "  all     - Build the kernel module"
+	@echo "  clean   - Clean build files"
+	@echo "  load    - Build and load the module into kernel"
+	@echo "  unload  - Unload the module from kernel"
+	@echo "  mount   - Build, load, and mount the filesystem"
+	@echo "  umount  - Unmount the filesystem"
+	@echo ""
+	@echo "Example workflow:"
+	@echo "  make -f Makefile.kernel all      # Build module"
+	@echo "  make mkfs                        # Format disk"
+	@echo "  sudo insmod deadbeef_fs.ko       # Load module manually"
+	@echo "  sudo mount -t deadbeef filesys.db /mnt/deadbeef"
+	@echo "  ls /mnt/deadbeef"
+	@echo "  echo 'test' > /mnt/deadbeef/test.txt"
+	@echo "  cat /mnt/deadbeef/test.txt"
+	@echo "  sudo umount /mnt/deadbeef"
+	@echo "  sudo rmmod deadbeef_fs"
